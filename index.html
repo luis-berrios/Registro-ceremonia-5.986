@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro de Asistencia a Ceremonia de Titulación</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Agregamos Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+  <style>
+    :root {
+      --color-fondo: #f5f7fa;
+      --color-encabezado: #F2F4F8;
+      --color-primario: #2c3e50;
+      --color-secundario: #3498db;
+      --color-reset: #e74c3c;
+      --color-destacado: #3498db;
+      --color-atrasado-alerta: #F87D38;
+      --color-rol-registro: #3498db;
+      --color-rol-invitados: #ff9800; /* Naranjo para Registro Invitados */
+      --color-rol-jefe: #9b59b6;
+      --color-rol-coordinador: #e74c3c;
+      --color-rol-secretario: #2ecc71;
+    }
+    
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--color-fondo);
+      color: #333;
+    }
+    
+    /* Modal de selección de rol */
+    #modal-rol {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.7);
+      z-index: 3000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .modal-rol-contenido {
+      background-color: white;
+      padding: 30px;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 500px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+      text-align: center;
+    }
+    
+    .modal-rol-contenido h2 {
+      margin-bottom: 20px;
+      color: var(--color-primario);
+    }
+    
+    .opciones-rol {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    
+    .opcion-rol {
+      padding: 15px;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      text-align: center;
+      font-weight: 600;
+    }
+    
+    .opcion-rol:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+    }
+    
+    .opcion-rol.registro {
+      border-color: var(--color-rol-registro);
+      color: var(--color-rol-registro);
+    }
+    
+    .opcion-rol.registro:hover, .opcion-rol.registro.seleccionado {
+      background-color: var(--color-rol-registro);
+      color: white;
+    }
+    
+    .opcion-rol.invitados {
+      border-color: var(--color-rol-invitados);
+      color: var(--color-rol-invitados);
+    }
+    
+    .opcion-rol.invitados:hover, .opcion-rol.invitados.seleccionado {
+      background-color: var(--color-rol-invitados);
+      color: white;
+    }
+    
+    .opcion-rol.jefe {
+      border-color: var(--color-rol-jefe);
+      color: var(--color-rol-jefe);
+    }
+    
+    .opcion-rol.jefe:hover, .opcion-rol.jefe.seleccionado {
+      background-color: var(--color-rol-jefe);
+      color: white;
+    }
+    
+    .opcion-rol.coordinador {
+      border-color: var(--color-rol-coordinador);
+      color: var(--color-rol-coordinador);
+    }
+    
+    .opcion-rol.coordinador:hover, .opcion-rol.coordinador.seleccionado {
+      background-color: var(--color-rol-coordinador);
+      color: white;
+    }
+    
+    .opcion-rol.secretario {
+      border-color: var(--color-rol-secretario);
+      color: var(--color-rol-secretario);
+    }
+    
+    .opcion-rol.secretario:hover, .opcion-rol.secretario.seleccionado {
+      background-color: var(--color-rol-secretario);
+      color: white;
+    }
+    
+    .indicador-rol {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      background-color: #f0f0f0;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      z-index: 1001;
+    }
+    
+    .indicador-rol.registro {
+      background-color: var(--color-rol-registro);
+      color: white;
+    }
+    
+    .indicador-rol.invitados {
+      background-color: var(--color-rol-invitados);
+      color: white;
+    }
+    
+    .indicador-rol.jefe {
+      background-color: var(--color-rol-jefe);
+      color: white;
+    }
+    
+    .indicador-rol.coordinador {
+      background-color: var(--color-rol-coordinador);
+      color: white;
+    }
+    
+    .indicador-rol.secretario {
+      background-color: var(--color-rol-secretario);
+      color: white;
+    }
+    
+    /* Modal de contraseña para Secretario */
+    #modal-contrasena {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.8);
+      z-index: 4000;
+      display: none;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .modal-contrasena-contenido {
+      background-color: white;
+      padding: 30px;
+      border-radius: 10px;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.3);
+      text-align: center;
+    }
+    
+    .modal-contrasena-contenido h3 {
+      margin-bottom: 20px;
+      color: var(--color-primario);
+    }
+    
+    .modal-contrasena-contenido input {
+      width: 100%;
+      padding: 12px;
+      margin-bottom: 20px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 1rem;
+    }
+    
+    .modal-contrasena-contenido button {
+      background-color: var(--color-secundario);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+      margin: 0 5px;
+    }
+    
+    .modal-contrasena-contenido button.cancelar {
+      background-color: #95a5a6;
+    }
+    
+    /* Estilos para el chat */
+    .chat-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 350px;
+      height: 450px;
+      background-color: white;
+      border-radius: 10px;
+      box-shadow: 0 5px 25px rgba(0,0,0,0.2);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      transition: all 0.3s ease;
+    }
+    
+    .chat-container.minimized {
+      height: 50px;
+    }
+    
+    .chat-header {
+      background-color: var(--color-primario);
+      color: white;
+      padding: 12px 15px;
+      border-top-left-radius: 10px;
+      border-top-right-radius: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      position: relative;
+    }
+    
+    .chat-header.notification {
+      background-color: #e74c3c;
+      animation: pulse 1.5s infinite;
+    }
+    
+    @keyframes pulse {
+      0% { background-color: #e74c3c; }
+      50% { background-color: #ff6b6b; }
+      100% { background-color: #e74c3c; }
+    }
+    
+    .chat-notification-badge {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      background-color: #e74c3c;
+      color: white;
+      border-radius: 50%;
+      width: 20px;
+      height: 20px;
+      font-size: 0.7rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    
+    .chat-title {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    
+    .chat-controls {
+      display: flex;
+      gap: 10px;
+    }
+    
+    .chat-btn {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+    }
+    
+    .chat-btn:hover {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+    
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .message {
+      max-width: 80%;
+      padding: 8px 12px;
+      border-radius: 15px;
+      margin-bottom: 5px;
+      word-wrap: break-word;
+    }
+    
+    .message.own {
+      align-self: flex-end;
+      background-color: var(--color-destacado);
+      color: white;
+    }
+    
+    .message.other {
+      align-self: flex-start;
+      background-color: #f0f0f0;
+      color: #333;
+    }
+    
+    .message-sender {
+      font-size: 0.7rem;
+      margin-bottom: 3px;
+      font-weight: 600;
+    }
+    
+    .message-time {
+      font-size: 0.6rem;
+      text-align: right;
+      margin-top: 3px;
+      opacity: 0.8;
+    }
+    
+    .chat-input-container {
+      padding: 10px 15px;
+      border-top: 1px solid #eee;
+      display: flex;
+      gap: 10px;
+    }
+    
+    .chat-input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      border-radius: 20px;
+      outline: none;
+    }
+    
+
+	.chat-send-btn {
+  	background-color: var(--color-destacado);
+ 	 color: white;
+ 	 border: none;
+ 	 border-radius: 4px; /* Cambiado de 50% a 4px para hacerlo rectangular */
+ 	 width: 40px; /* Aumentado a 40px (aproximadamente la mitad del ancho original) */
+ 	 height: 32px; /* Altura fija */
+ 	 cursor: pointer;
+ 	 display: flex;
+ 	 align-items: center;
+  	justify-content: center;
+  	padding: 0; /* Eliminar padding interno */
+  	font-size: 0.9rem; /* Tamaño de fuente más pequeño */
+  	margin-left: 5px; /* Pequeño margen para separarlo del input */
+	}
+  
+    .chat-send-btn:disabled {
+      background-color: #ccc;
+      cursor: not-allowed;
+    }
+    
+    .header-principal {
+      position: sticky;
+      top: 0;
+      left: 0;
+      width: 100%;
+      background: var(--color-encabezado);
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      z-index: 1000;
+      padding: 10px 0;
+      transition: background-color 0.5s ease;
+    }
+    
+    .header-alerta {
+      background-color: var(--color-atrasado-alerta) !important;
+    }
+    
+    .contenedor {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    
+    .titulo-contenedor {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    
+    h2 {
+      color: var(--color-primario);
+      font-size: 1.5rem;
+    }
+    
+    .contador-y-botones {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    
+    .contador {
+      display: flex;
+      gap: 15px;
+      background: #f0f0f0;
+      padding: 8px 15px;
+      border-radius: 20px;
+      font-size: 0.9rem;
+    }
+    
+    .contador-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    
+    .contador-valor {
+      font-weight: bold;
+      font-size: 1.1rem;
+    }
+    
+    .btn-protagonismo {
+      background-color: var(--color-destacado);
+      color: white;
+      border: none;
+      padding: 8px 15px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    
+    .btn-protagonismo:hover {
+      background-color: #2980b9;
+    }
+    
+    .btn-protagonismo.desactivado {
+      opacity: 0.5;
+      pointer-events: none;
+      cursor: not-allowed;
+    }
+    
+    .controles {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin-bottom: 15px;
+    }
+    
+    .grupo-control {
+      display: flex;
+      flex-direction: column;
+    }
+    
+    label {
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    
+    input {
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      width: 100%;
+    }
+    
+    .nombre-archivo {
+      margin-top: 5px;
+      font-size: 0.8rem;
+      color: #666;
+      font-style: italic;
+    }
+    
+    .contenedor-tabla {
+      position: relative;
+      overflow: auto;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      margin-top: 10px;
+      max-height: calc(100vh - 220px);
+    }
+    
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 600px;
+    }
+    
+    thead th {
+      position: sticky;
+      top: 0;
+      background: var(--color-primario);
+      color: white;
+      padding: 12px;
+      text-align: center;
+      font-size: 0.9rem;
+    }
+    
+    th, td {
+      border: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+    
+    /* Ajustes de ancho específicos */
+    th:nth-child(1), td:nth-child(1) { width: 5%; }
+    th:nth-child(2), td:nth-child(2) { width: 12%; }
+    th:nth-child(3), td:nth-child(3) { 
+      width: 25%; 
+      text-align: left;
+    }
+    th:nth-child(4), td:nth-child(4) { width: 20%; }
+    th:nth-child(5), td:nth-child(5) { width: 8%; }
+    th:nth-child(6), td:nth-child(6) { width: 8%; }
+    th:nth-child(7), td:nth-child(7) { width: 10%; }
+    th:nth-child(8), td:nth-child(8) { 
+      width: 12%; 
+      min-width: 120px;
+    }
+    
+    .puntual { background-color: #e8f5e9; }
+    .atrasado { background-color: #fff8e1; }
+    .deshabilitado { opacity: 0.6; pointer-events: none; }
+    .chk-deshabilitado {
+      background-color: #e0e0e0;
+      border-color: #b0b0b0;
+    }
+    
+    select.obs-select {
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      width: 100%;
+      background-color: white;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    
+    select.obs-select option {
+      padding: 8px;
+      font-size: 0.9rem;
+    }
+    
+    .botones-accion {
+      display: flex;
+      gap: 15px;
+      margin-top: 20px;
+    }
+    
+    button {
+      background-color: var(--color-secundario);
+      color: white;
+      border: none;
+      padding: 12px 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 16px;
+      flex: 1;
+    }
+    
+    button.reset {
+      background-color: var(--color-reset);
+    }
+
+    @media screen and (max-width: 768px) {
+      .header-principal {
+        padding: 8px 0;
+      }
+      
+      .titulo-contenedor {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      
+      .contador-y-botones {
+        width: 100%;
+        justify-content: space-between;
+      }
+      
+      .contador {
+        width: auto;
+      }
+      
+      h2, .grupo-control:not(.busqueda-movil) {
+        display: none;
+      }
+      
+      .controles {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      
+      .grupo-control.busqueda-movil {
+        display: flex !important;
+      }
+      
+      label {
+        font-size: 0.8rem;
+      }
+      
+      input {
+        padding: 8px;
+      }
+      
+      .contenedor-tabla {
+        max-height: calc(100vh - 120px);
+      }
+      
+      th, td {
+        padding: 8px 5px;
+        font-size: 0.75rem;
+      }
+      
+      th:nth-child(4), td:nth-child(4),
+      th:nth-child(5), td:nth-child(5),
+      th:nth-child(8), td:nth-child(8) {
+        display: none;
+      }
+      
+      th:nth-child(1), td:nth-child(1) { width: 10%; }
+      th:nth-child(2), td:nth-child(2) { width: 25%; }
+      th:nth-child(3), td:nth-child(3) { width: 35%; }
+      th:nth-child(6), td:nth-child(6) { width: 15%; }
+      th:nth-child(7), td:nth-child(7) { width: 15%; }
+      
+      .botones-accion {
+        flex-direction: column;
+        gap: 10px;
+      }
+      
+      /* Ajustes para móviles del botón flotante */
+      .boton-flotante {
+        bottom: 70px;
+        left: 15px;
+        width: 50px;
+        height: 50px;
+        font-size: 20px;
+      }
+      
+      .btn-protagonismo {
+        padding: 6px 12px;
+        font-size: 0.8rem;
+      }
+      
+      .indicador-rol {
+        top: 5px;
+        right: 5px;
+        font-size: 0.8rem;
+        padding: 5px 10px;
+      }
+      
+      /* Ajustes para el chat en móviles */
+      .chat-container {
+        width: 300px;
+        height: 400px;
+        right: 10px;
+        bottom: 10px;
+      }
+    }
+
+    /* Nuevos estilos para el estado de conexión */
+.conexion-estado {
+  position: fixed;
+  top: 50px; /* Debajo del indicador de rol */
+  left: 10px;
+  padding: 6px 10px;
+  border-radius: 15px;
+  font-size: 0.7rem;
+  background-color: #e0e0e0;
+  z-index: 1000; /* Asegurar que esté por encima de otros elementos */
+}
+
+.conectado {
+  background-color: #4caf50;
+  color: white;
+}
+
+.desconectado {
+  background-color: #f44336;
+  color: white;
+    }
+    
+    /* Estilos para el botón flotante */
+    .boton-flotante {
+      position: fixed;
+      bottom: 80px;
+      left: 20px;
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background-color: var(--color-secundario);
+      color: white;
+      border: none;
+      font-size: 24px;
+      cursor: pointer;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .boton-flotante:hover {
+      background-color: #2980b9;
+      transform: scale(1.05);
+    }
+    
+    /* Estilos para el modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0,0,0,0.5);
+      z-index: 2000;
+      justify-content: center;
+      align-items: center;
+    }
+    
+    .modal-contenido {
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 700px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      max-height: 80vh;
+      overflow: auto;
+    }
+    
+    .modal-contenido h3 {
+      margin-bottom: 15px;
+      color: white;
+      text-align: center;
+      background-color: var(--color-destacado);
+      padding: 12px;
+      border-radius: 6px;
+      margin: -20px -20px 20px -20px;
+    }
+    
+    .modal-contenido p {
+      margin-bottom: 10px;
+    }
+    
+    .modal-contenido input {
+      width: 100%;
+      padding: 10px;
+      margin-bottom: 15px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    
+    .modal-botones {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    
+    .modal-botones button {
+      flex: none;
+      padding: 8px 16px;
+    }
+    
+    #btn-cancelar-restablecer {
+      background-color: #95a5a6;
+    }
+    
+    #btn-confirmar-restablecer {
+      background-color: var(--color-secundario);
+    }
+    
+    /* Estilos para la tabla de protagonismo */
+    .tabla-protagonismo {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      table-layout: fixed;
+    }
+    
+    .tabla-protagonismo th {
+      background-color: var(--color-destacado);
+      color: white;
+      padding: 10px;
+      text-align: center;
+    }
+    
+    .tabla-protagonismo td {
+      padding: 8px;
+      border: 1px solid #ddd;
+      word-wrap: break-word;
+    }
+    
+    .tabla-protagonismo tr:nth-child(even) {
+      background-color: #f9f9f9;
+    }
+    
+    /* Ajustes de ancho para las columnas específicas */
+    .tabla-protagonismo th:nth-child(1),
+    .tabla-protagonismo td:nth-child(1) {
+      width: 8%; /* N° - reducido */
+    }
+    
+    .tabla-protagonismo th:nth-child(2),
+    .tabla-protagonismo td:nth-child(2) {
+      width: 60%; /* Nombre - ampliado */
+      text-align: left;
+    }
+    
+    .tabla-protagonismo th:nth-child(3),
+    .tabla-protagonismo td:nth-child(3) {
+      width: 20%; /* Protagonismo - solo lo necesario para "Discurso y Mérito" */
+      text-align: center;
+    }
+    
+    .tabla-protagonismo th:nth-child(4),
+    .tabla-protagonismo td:nth-child(4) {
+      width: 15%; /* Asistencia - mínimo necesario */
+      text-align: center;
+    }
+    
+    .ausente {
+      color: #e74c3c;
+      font-weight: bold;
+    }
+    
+    .puntual-tabla {
+      color: #27ae60;
+      font-weight: bold;
+    }
+    
+    .atrasado-tabla {
+      color: #f39c12;
+      font-weight: bold;
+    }
+    
+    /* Estilos para filas con protagonismo */
+    .fila-protagonismo {
+      font-weight: bold;
+    }
+    
+    /* Estilo para el encabezado OBS editable */
+    .obs-header-editable {
+      cursor: pointer;
+    }
+    
+    .obs-header-editable:hover {
+      text-decoration: underline;
+    }
+    
+    /* Estilos para elementos ocultos según rol */
+    .columna-oculta {
+      display: none !important;
+    }
+
+    /* ESTILOS PARA EL INDICADOR DE ESTADO DE ROLES (SOLO SECRETARIO) */
+    .indicador-roles {
+      position: fixed;
+      top: 60px;
+      right: 10px;
+      background-color: white;
+      border-radius: 8px;
+      padding: 10px 15px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      z-index: 1000;
+      display: none;
+      font-size: 0.9rem;
+    }
+    
+    .indicador-roles.visible {
+      display: block;
+    }
+    
+    .indicador-roles h4 {
+      margin-bottom: 10px;
+      color: var(--color-primario);
+      border-bottom: 1px solid #eee;
+      padding-bottom: 5px;
+    }
+    
+    .estado-rol {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    
+    .estado-rol:last-child {
+      margin-bottom: 0;
+    }
+    
+    .circulo-estado {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+      flex-shrink: 0;
+    }
+    
+    .circulo-verde {
+      background-color: #2ecc71;
+    }
+    
+    .circulo-rojo {
+      background-color: #e74c3c;
+    }
+    
+    .circulo-amarillo {
+      background-color: #f39c12;
+    }
+
+    /* Estilos para elementos ocultos según rol */
+    .elemento-oculto {
+      display: none !important;
+    }
+
+  </style>
+</head>
+<body>
+
+<!-- Modal de selección de rol -->
+<div id="modal-rol">
+  <div class="modal-rol-contenido">
+    <h2>¿Cuál es tu rol?</h2>
+    <p>Selecciona tu rol para personalizar tu experiencia:</p>
+    <div class="opciones-rol">
+      <div class="opcion-rol registro" data-rol="registro">Registro Titulados</div>
+      <div class="opcion-rol invitados" data-rol="invitados">Registro Invitados</div>
+      <div class="opcion-rol jefe" data-rol="jefe">Jefe de Escuela</div>
+      <div class="opcion-rol coordinador" data-rol="coordinador">Coordinador Auditorio</div>
+      <div class="opcion-rol secretario" data-rol="secretario">Secretario</div>
+    </div>
+    <button id="btn-confirmar-rol" disabled>Confirmar</button>
+  </div>
+</div>
+
+<!-- Modal de contraseña para Secretario -->
+<div id="modal-contrasena">
+  <div class="modal-contrasena-contenido">
+    <h3>Acceso Secretario</h3>
+    <p>Ingrese la contraseña para acceder como Secretario:</p>
+    <input type="password" id="input-contrasena" placeholder="Contraseña">
+    <div>
+      <button id="btn-cancelar-contrasena" class="cancelar">Cancelar</button>
+      <button id="btn-verificar-contrasena">Verificar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Indicador de rol -->
+<div id="indicador-roles" class="indicador-roles">
+  <h4>Estado de Roles</h4>
+  <div class="estado-rol" id="estado-registro">
+    <div class="circulo-estado circulo-rojo"></div>
+    <span>Registro Titulados</span>
+  </div>
+  <div class="estado-rol" id="estado-invitados">
+    <div class="circulo-estado circulo-rojo"></div>
+    <span>Registro Invitados</span>
+  </div>
+  <div class="estado-rol" id="estado-coordinador">
+    <div class="circulo-estado circulo-rojo"></div>
+    <span>Coordinador Auditorio</span>
+  </div>
+  <div class="estado-rol" id="estado-jefe">
+    <div class="circulo-estado circulo-rojo"></div>
+    <span>Jefe de Escuela</span>
+  </div>
+</div>
+<div id="indicador-rol" class="indicador-rol" style="display: none;"></div>
+<!-- Contenedor del chat -->
+<div id="chat-container" class="chat-container minimized">
+  <div class="chat-header" id="chat-header">
+    <div class="chat-title">Chat de Ceremonia</div>
+    <div class="chat-controls">
+      <button class="chat-btn" id="chat-clear" title="Limpiar chat">🗑️</button>
+      <button class="chat-btn" id="chat-minimize">—</button>
+      <button class="chat-btn" id="chat-close">×</button>
+    </div>
+  </div>
+  <div class="chat-messages" id="chat-messages"></div>
+  <div class="chat-input-container">
+    <input type="text" class="chat-input" id="chat-input" placeholder="Escribe un mensaje..." disabled>
+    <button class="chat-send-btn" id="chat-send-btn" disabled>
+      <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+        <path d="M15.854.146a.5.5 0 0 1 .11.54l-5.819 14.547a.75.75 0 0 1-1.329.124l-3.178-4.995L.643 7.184a.75.75 0 0 1 .124-1.33L15.314.037a.5.5 0 0 1 .54.11ZM6.636 10.07l2.761 4.338L14.13 2.576 6.636 10.07Zm6.787-8.201L1.591 6.602l4.339 2.76 7.599-7.599Z"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<header class="header-principal" id="header-principal">
+  <div class="contenedor">
+    <div class="titulo-contenedor">
+      <h2>Registro Ceremonias</h2>
+      <div class="contador-y-botones">
+        <div class="contador">
+          <div class="contador-item">
+            <div class="contador-valor" id="contador-presentes">0</div>
+            <div>Presentes</div>
+          </div>
+          <div class="contador-item">
+            <div class="contador-valor" id="contador-puntual">0</div>
+            <div>Puntual</div>
+          </div>
+          <div class="contador-item">
+            <div class="contador-valor" id="contador-atrasado">0</div>
+            <div>Atrasado</div>
+          </div>
+        </div>
+        <button class="btn-protagonismo" id="btn-detalle-protagonismo">Detalle Protagonismo</button>
+      </div>
+    </div>
+    
+    <div class="controles">
+      <div class="grupo-control">
+        <label>Subir archivo Excel:</label>
+        <input type="file" id="input-excel" accept=".xlsx, .xls">
+        <div class="nombre-archivo" id="nombre-archivo"></div>
+      </div>
+      <div class="grupo-control">
+        <label>Hora de inicio:</label>
+        <input type="time" id="hora-evento" value="18:00">
+      </div>
+      <div class="grupo-control busqueda-movil">
+        <label>Buscar (RUT o Nombre):</label>
+        <input type="text" id="buscador" placeholder="Escribe aquí...">
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="contenedor">
+  <div class="contenedor-tabla">
+    <table id="tabla-asistencia">
+      <thead>
+        <tr>
+          <th>N°</th>
+          <th>RUT</th>
+          <th>Nombre</th>
+          <th>Carrera</th>
+          <th class="columna-oculta-para-roles">Ceremonia</th>
+          <th class="columna-oculta-para-roles">Asistencia</th>
+          <th class="columna-oculta-para-roles">Hora Llegada</th>
+          <th class="obs-header-editable columna-oculta-para-roles" id="obs-header">OBS</th>
+        </tr>
+      </thead>
+      <tbody id="tabla-body"></tbody>
+    </table>
+  </div>
+
+  <div class="botones-accion">
+    <button onclick="exportarExcel()" class="boton-accion-oculto">Exportar a Excel</button>
+    <button class="reset boton-accion-oculto" onclick="resetearAsistencia()">Restablecer Asistencia</button>
+  </div>
+</main>
+
+<div id="estado-conexion" class="conexion-estado">Conectando...</div>
+
+<!-- Botón flotante para restablecer línea específica -->
+<button id="btn-restablecer-linea" class="boton-flotante boton-accion-oculto" title="Restablecer línea específica">
+  ↺
+</button>
+
+<!-- Modal para ingresar el RUT -->
+<div id="modal-restablecer" class="modal">
+  <div class="modal-contenido">
+    <h3>Restablecer línea de estudiante</h3>
+    <p>Ingrese el RUT del estudiante que desea restablecer:</p>
+    <input type="text" id="input-rut-restablecer" placeholder="Ej: 12345678-9">
+    <div class="modal-botones">
+      <button id="btn-cancelar-restablecer">Cancelar</button>
+      <button id="btn-confirmar-restablecer">Restablecer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para detalle de protagonismo -->
+<div id="modal-protagonismo" class="modal">
+  <div class="modal-contenido">
+    <h3>Detalle de Protagonismo</h3>
+    <div id="contenido-protagonismo">
+      <table class="tabla-protagonismo">
+        <thead>
+          <tr>
+            <th>N°</th>
+            <th>Nombre</th>
+            <th>Protagonismo</th>
+            <th>Asistencia</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-protagonismo-body">
+          <!-- Aquí se cargarán los datos dinámicamente -->
+        </tbody>
+      </table>
+    </div>
+    <div class="modal-botones">
+      <button id="btn-cerrar-protagonismo">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal para editar OBS manualmente -->
+<div id="modal-editar-obs" class="modal">
+  <div class="modal-contenido">
+    <h3>Editar Protagonismo</h3>
+    <p>Ingrese el RUT del estudiante:</p>
+    <input type="text" id="input-rut-editar-obs" placeholder="Ej: 12345678-9">
+    <p>Seleccione el tipo de protagonismo:</p>
+    <select id="select-tipo-obs">
+      <option value="">-- Sin protagonismo --</option>
+      <option value="Mérito">Mérito</option>
+      <option value="Discurso">Discurso</option>
+      <option value="Discurso y Mérito">Discurso y Mérito</option>
+    </select>
+    <div class="modal-botones">
+      <button id="btn-cancelar-editar-obs">Cancelar</button>
+      <button id="btn-confirmar-editar-obs">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Configuración de Firebase
+const firebaseConfig = {
+  apiKey: "AIzaSyCeD_E6IuZAraz8sEc4rKNAOh8kM1EfP9w",
+  authDomain: "web-registro-ceremonias.firebaseapp.com",
+  databaseURL: "https://web-registro-ceremonias-default-rtdb.firebaseio.com",
+  projectId: "web-registro-ceremonias",
+  storageBucket: "web-registro-ceremonias.firebasestorage.app",
+  messagingSenderId: "884729117884",
+  appId: "1:884729117884:web:3742985816fa338b9ea4b9"
+};
+
+// Inicializar Firebase
+firebase.initializeApp(firebaseConfig);
+const database = firebase.database();
+
+let datos = [];
+let datosFiltrados = [];
+const tablaBody = document.getElementById("tabla-body");
+const timers = {};
+let archivoCargado = null;
+let contadorAtrasadosAnterior = 0;
+const headerPrincipal = document.getElementById('header-principal');
+let rolUsuario = null;
+let nombreUsuario = "";
+
+// Elementos del modal de rol
+const modalRol = document.getElementById('modal-rol');
+const opcionesRol = document.querySelectorAll('.opcion-rol');
+const btnConfirmarRol = document.getElementById('btn-confirmar-rol');
+const indicadorRol = document.getElementById('indicador-rol');
+
+// Elementos del modal de contraseña
+const modalContrasena = document.getElementById('modal-contrasena');
+const inputContrasena = document.getElementById('input-contrasena');
+const btnCancelarContrasena = document.getElementById('btn-cancelar-contrasena');
+const btnVerificarContrasena = document.getElementById('btn-verificar-contrasena');
+
+// Elementos del chat
+const chatContainer = document.getElementById('chat-container');
+const chatHeader = document.getElementById('chat-header');
+const chatMessages = document.getElementById('chat-messages');
+const chatInput = document.getElementById('chat-input');
+const chatSendBtn = document.getElementById('chat-send-btn');
+const chatMinimizeBtn = document.getElementById('chat-minimize');
+const chatCloseBtn = document.getElementById('chat-close');
+const chatClearBtn = document.getElementById('chat-clear');
+
+// Variables para control de notificaciones de chat
+let ultimoMensajeTimestamp = 0;
+let notificacionActiva = false;
+let contadorMensajesNoVistos = 0;
+
+// Elementos del contador
+const contadorPresentes = document.getElementById('contador-presentes');
+const contadorPuntual = document.getElementById('contador-puntual');
+const contadorAtrasado = document.getElementById('contador-atrasado');
+const nombreArchivoElement = document.getElementById('nombre-archivo');
+const inputExcel = document.getElementById('input-excel');
+const horaEventoInput = document.getElementById('hora-evento');
+const buscadorInput = document.getElementById('buscador');
+const estadoConexion = document.getElementById('estado-conexion');
+
+// Elementos del modal de restablecimiento
+const btnRestablecerLinea = document.getElementById('btn-restablecer-linea');
+const modalRestablecer = document.getElementById('modal-restablecer');
+const inputRutRestablecer = document.getElementById('input-rut-restablecer');
+const btnCancelarRestablecer = document.getElementById('btn-cancelar-restablecer');
+const btnConfirmarRestablecer = document.getElementById('btn-confirmar-restablecer');
+
+// Elementos del modal de protagonismo
+const btnDetalleProtagonismo = document.getElementById('btn-detalle-protagonismo');
+const modalProtagonismo = document.getElementById('modal-protagonismo');
+const tablaProtagonismoBody = document.getElementById('tabla-protagonismo-body');
+const btnCerrarProtagonismo = document.getElementById('btn-cerrar-protagonismo');
+
+// Elementos del modal de edición OBS
+const obsHeader = document.getElementById('obs-header');
+const modalEditarObs = document.getElementById('modal-editar-obs');
+const inputRutEditarObs = document.getElementById('input-rut-editar-obs');
+const selectTipoObs = document.getElementById('select-tipo-obs');
+const btnCancelarEditarObs = document.getElementById('btn-cancelar-editar-obs');
+const btnConfirmarEditarObs = document.getElementById('btn-confirmar-editar-obs');
+
+// Función para aplicar restricciones según el rol
+function aplicarRestriccionesRol() {
+  // Obtener elementos de la tabla
+  const thElements = document.querySelectorAll('thead th');
+  const btnDetalle = document.getElementById('btn-detalle-protagonismo');
+  const btnExportar = document.querySelector('button[onclick="exportarExcel()"]');
+  const btnReset = document.querySelector('button[onclick="resetearAsistencia()"]');
+  const btnFlotante = document.getElementById('btn-restablecer-linea');
+  const contador = document.querySelector('.contador');
+  
+  // Resetear todas las restricciones primero
+  thElements.forEach(th => th.classList.remove('columna-oculta'));
+  document.querySelectorAll('.boton-accion-oculto').forEach(el => el.classList.remove('elemento-oculto'));
+  document.querySelectorAll('.columna-oculta-para-roles').forEach(el => el.classList.remove('columna-oculta'));
+  btnDetalle.classList.remove('desactivado');
+  if (contador) contador.classList.remove('elemento-oculto');
+  
+  // Aplicar restricciones según el rol
+  switch(rolUsuario) {
+    case 'registro':
+      // Ocultar columna OBS
+      thElements[7].classList.add('columna-oculta'); // OBS
+
+
+      // Ocultar botones
+      btnDetalle.classList.add('elemento-oculto');
+      btnExportar.classList.add('elemento-oculto');
+      btnReset.classList.add('elemento-oculto');
+      break;
+
+    case 'invitados':
+      // Ocultar columnas Ceremonia, Asistencia, Hora Llegada y OBS
+      thElements[4].classList.add('columna-oculta'); // Ceremonia
+      thElements[5].classList.add('columna-oculta'); // Asistencia
+      thElements[6].classList.add('columna-oculta'); // Hora Llegada
+      thElements[7].classList.add('columna-oculta'); // OBS
+      
+      // Ocultar botones
+      btnDetalle.classList.add('elemento-oculto');
+      btnExportar.classList.add('elemento-oculto');
+      btnReset.classList.add('elemento-oculto');
+      btnFlotante.classList.add('elemento-oculto');
+      if (contador) contador.classList.add('elemento-oculto');
+      break;
+      
+    case 'jefe':
+      // Ocultar columnas Ceremonia, Asistencia, Hora Llegada y OBS
+      thElements[4].classList.add('columna-oculta'); // Ceremonia
+      thElements[5].classList.add('columna-oculta'); // Asistencia
+      thElements[6].classList.add('columna-oculta'); // Hora Llegada
+      thElements[7].classList.add('columna-oculta'); // OBS
+      
+      // Ocultar botones
+      btnDetalle.classList.add('elemento-oculto');
+      btnExportar.classList.add('elemento-oculto');
+      btnReset.classList.add('elemento-oculto');
+      btnFlotante.classList.add('elemento-oculto');
+      if (contador) contador.classList.add('elemento-oculto');
+      break;
+      
+    case 'coordinador':
+      // Ocultar columnas Ceremonia, Asistencia, Hora Llegada y OBS
+      thElements[4].classList.add('columna-oculta'); // Ceremonia
+      thElements[5].classList.add('columna-oculta'); // Asistencia
+      thElements[6].classList.add('columna-oculta'); // Hora Llegada
+      thElements[7].classList.add('columna-oculta'); // OBS
+      
+      // Ocultar botones
+      btnDetalle.classList.add('elemento-oculto');
+      btnExportar.classList.add('elemento-oculto');
+      btnReset.classList.add('elemento-oculto');
+      btnFlotante.classList.add('elemento-oculto');
+      if (contador) contador.classList.add('elemento-oculto');
+      break;
+      
+    case 'secretario':
+      // Mostrar todo, sin restricciones
+      break;
+  }
+  
+  // Volver a mostrar la tabla para aplicar cambios
+  mostrarTabla();
+}
+
+// Monitorear estado de conexión
+firebase.database().ref('.info/connected').on('value', function(snapshot) {
+  if (snapshot.val() === true) {
+    estadoConexion.textContent = "Conectado";
+    estadoConexion.className = "conexion-estado conectado";
+  } else {
+    estadoConexion.textContent = "Desconectado";
+    estadoConexion.className = "conexion-estado desconectado";
+  }
+});
+
+// Función para limpiar el chat
+function limpiarChat() {
+  if (rolUsuario !== 'secretario') {
+    alert('Solo el Secretario puede limpiar el chat.');
+    return;
+  }
+  
+  const contraseña = prompt("Ingrese la contraseña para limpiar el chat:");
+  if (contraseña !== "1510") {
+    alert("Contraseña incorrecta. La operación ha sido cancelada.");
+    return;
+  }
+  
+  if (!confirm("¿Está seguro que desea limpiar todo el historial del chat? Esta acción no se puede deshacer.")) {
+    return;
+  }
+  
+  // Eliminar todos los mensajes de Firebase
+  database.ref('chat').remove()
+    .then(() => {
+      // Limpiar mensajes localmente
+      chatMessages.innerHTML = '';
+      // Resetear variables de notificación
+      ultimoMensajeTimestamp = 0;
+      localStorage.setItem('ultimoMensajeTimestamp', '0');
+      quitarNotificacionChat();
+      alert('Chat limpiado correctamente.');
+    })
+    .catch(error => {
+      console.error("Error al limpiar el chat:", error);
+      alert('Error al limpiar el chat.');
+    });
+}
+
+// Función para seleccionar rol
+function seleccionarRol(rol) {
+  // Si el rol es secretario, mostrar modal de contraseña
+  if (rol === 'secretario') {
+    modalRol.style.display = 'none';
+    modalContrasena.style.display = 'flex';
+    inputContrasena.focus();
+    return;
+  }
+  
+  rolUsuario = rol;
+  
+  // Asignar nombre de usuario según el rol
+  switch(rol) {
+    case 'registro':
+      nombreUsuario = "Registro Titulados";
+      indicadorRol.textContent = 'Registro Titulados';
+      indicadorRol.className = 'indicador-rol registro';
+      break;
+    case 'invitados':
+      nombreUsuario = "Registro Invitados";
+      indicadorRol.textContent = 'Registro Invitados';
+      indicadorRol.className = 'indicador-rol invitados';
+      break;
+    case 'jefe':
+      nombreUsuario = "Jefe de Escuela";
+      indicadorRol.textContent = 'Jefe de Escuela';
+      indicadorRol.className = 'indicador-rol jefe';
+      break;
+    case 'coordinador':
+      nombreUsuario = "Coordinador Auditorio";
+      indicadorRol.textContent = 'Coordinador Auditorio';
+      indicadorRol.className = 'indicador-rol coordinador';
+      break;
+    case 'secretario':
+      nombreUsuario = "Secretario";
+      indicadorRol.textContent = 'Secretario';
+      indicadorRol.className = 'indicador-rol secretario';
+      break;
+  }
+  
+  indicadorRol.style.display = 'block';
+  modalRol.style.display = 'none';
+  
+  // Habilitar el chat
+  chatInput.disabled = false;
+  chatSendBtn.disabled = false;
+  
+  // Guardar en localStorage para persistencia entre sesiones
+  localStorage.setItem('rolUsuario', rol);
+  localStorage.setItem('nombreUsuario', nombreUsuario);
+  
+  // Aplicar restricciones según el rol
+  aplicarRestriccionesRol();
+  
+  // Cargar datos después de seleccionar el rol
+  cargarDatosDesdeFirebase();
+  cargarMensajesChat();
+}
+
+// Función para verificar contraseña de secretario
+function verificarContrasena() {
+  const contrasena = inputContrasena.value.trim();
+  
+  if (contrasena === "1510") {
+    rolUsuario = 'secretario';
+    nombreUsuario = "Secretario";
+    
+    // Actualizar interfaz
+    indicadorRol.textContent = 'Secretario';
+    indicadorRol.className = 'indicador-rol secretario';
+    indicadorRol.style.display = 'block';
+    
+    // Habilitar el chat
+    chatInput.disabled = false;
+    chatSendBtn.disabled = false;
+    
+    // Guardar en localStorage
+    localStorage.setItem('rolUsuario', rolUsuario);
+    localStorage.setItem('nombreUsuario', nombreUsuario);
+    
+    // Aplicar restricciones según el rol
+    aplicarRestriccionesRol();
+    
+    // Cargar datos
+    cargarDatosDesdeFirebase();
+    cargarMensajesChat();
+    
+    // Ocultar modal de contraseña
+    modalContrasena.style.display = 'none';
+    inputContrasena.value = '';
+  } else {
+    alert("Contraseña incorrecta. Intente nuevamente.");
+    inputContrasena.value = '';
+    inputContrasena.focus();
+  }
+}
+
+// Configurar eventos para selección de rol
+opcionesRol.forEach(opcion => {
+  opcion.addEventListener('click', function() {
+    // Quitar selección anterior
+    opcionesRol.forEach(o => o.classList.remove('seleccionado'));
+    
+    // Marcar como seleccionado
+    this.classList.add('seleccionado');
+    
+    // Habilitar botón de confirmar
+    btnConfirmarRol.disabled = false;
+    
+    // Guardar rol seleccionado
+    btnConfirmarRol.dataset.rol = this.dataset.rol;
+  });
+});
+
+btnConfirmarRol.addEventListener('click', function() {
+  if (this.dataset.rol) {
+    seleccionarRol(this.dataset.rol);
+  }
+});
+
+// Configurar eventos para el modal de contraseña
+btnCancelarContrasena.addEventListener('click', function() {
+  modalContrasena.style.display = 'none';
+  modalRol.style.display = 'flex';
+  inputContrasena.value = '';
+});
+
+btnVerificarContrasena.addEventListener('click', function() {
+  verificarContrasena();
+});
+
+inputContrasena.addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') {
+    verificarContrasena();
+  }
+});
+
+modalContrasena.addEventListener('click', function(e) {
+  if (e.target === modalContrasena) {
+    modalContrasena.style.display = 'none';
+    modalRol.style.display = 'flex';
+    inputContrasena.value = '';
+  }
+});
+
+// Configurar eventos para el chat
+chatMinimizeBtn.addEventListener('click', function(e) {
+  e.stopPropagation();
+  chatContainer.classList.toggle('minimized');
+  // Si se está minimizando, quitar notificación
+  if (chatContainer.classList.contains('minimized')) {
+    quitarNotificacionChat();
+  } else {
+    // Si se está expandiendo, marcar mensajes como leídos
+    marcarMensajesComoLeidos();
+  }
+});
+
+chatCloseBtn.addEventListener('click', function(e) {
+  e.stopPropagation();
+  chatContainer.classList.add('minimized');
+  quitarNotificacionChat();
+});
+
+chatClearBtn.addEventListener('click', function(e) {
+  e.stopPropagation();
+  limpiarChat();
+});
+
+chatHeader.addEventListener('click', function() {
+  if (chatContainer.classList.contains('minimized')) {
+    chatContainer.classList.remove('minimized');
+    chatInput.focus();
+    marcarMensajesComoLeidos();
+  }
+});
+
+chatInput.addEventListener('keypress', function(e) {
+  if (e.key === 'Enter') {
+    enviarMensaje();
+  }
+});
+
+chatSendBtn.addEventListener('click', enviarMensaje);
+
+function enviarMensaje() {
+  const texto = chatInput.value.trim();
+  if (texto === '') return;
+  
+  const timestamp = new Date().getTime();
+  const mensaje = {
+    texto: texto,
+    usuario: nombreUsuario,
+    rol: rolUsuario,
+    timestamp: timestamp
+  };
+  
+  // Guardar mensaje en Firebase
+  database.ref('chat').push(mensaje)
+    .then(() => {
+      chatInput.value = '';
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      // Actualizar timestamp del último mensaje enviado
+      ultimoMensajeTimestamp = timestamp;
+      localStorage.setItem('ultimoMensajeTimestamp', ultimoMensajeTimestamp.toString());
+    })
+    .catch(error => {
+      console.error("Error al enviar mensaje:", error);
+    });
+}
+
+// Función para marcar mensajes como leídos
+function marcarMensajesComoLeidos() {
+  if (ultimoMensajeTimestamp > 0) {
+    localStorage.setItem('ultimoMensajeTimestamp', ultimoMensajeTimestamp.toString());
+  }
+  quitarNotificacionChat();
+}
+
+// Función para quitar la notificación del chat
+function quitarNotificacionChat() {
+  chatHeader.classList.remove('notification');
+  notificacionActiva = false;
+  contadorMensajesNoVistos = 0;
+  
+  // Eliminar badge de notificación si existe
+  const existingBadge = document.querySelector('.chat-notification-badge');
+  if (existingBadge) {
+    existingBadge.remove();
+  }
+}
+
+// Función para mostrar notificación de nuevo mensaje
+function mostrarNotificacionChat() {
+  if (chatContainer.classList.contains('minimized') || !notificacionActiva) {
+    chatHeader.classList.add('notification');
+    notificacionActiva = true;
+    
+  // Agregar o actualizar badge de notificación
+  let badge = document.querySelector('.chat-notification-badge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.className = 'chat-notification-badge';
+    chatHeader.appendChild(badge);
+  }
+  badge.textContent = contadorMensajesNoVistos > 99 ? '99+' : contadorMensajesNoVistos;
+  }
+}
+
+function cargarMensajesChat() {
+  const ref = database.ref('chat');
+  
+  // Cargar timestamp del último mensaje visto
+  const ultimoMensajeVisto = localStorage.getItem('ultimoMensajeTimestamp');
+  if (ultimoMensajeVisto) {
+    ultimoMensajeTimestamp = parseInt(ultimoMensajeVisto);
+  }
+  
+  ref.on('child_added', (snapshot) => {
+    const mensaje = snapshot.val();
+    
+    // Verificar si es un mensaje nuevo
+    if (mensaje.timestamp > ultimoMensajeTimestamp) {
+      if (chatContainer.classList.contains('minimized') || mensaje.usuario !== nombreUsuario) {
+        contadorMensajesNoVistos++;
+        mostrarNotificacionChat();
+      }
+      
+      // Actualizar el timestamp del último mensaje
+      if (mensaje.timestamp > ultimoMensajeTimestamp) {
+        ultimoMensajeTimestamp = mensaje.timestamp;
+      }
+    }
+    
+    mostrarMensaje(mensaje);
+  });
+}
+
+function mostrarMensaje(mensaje) {
+  const div = document.createElement('div');
+  const esPropio = mensaje.usuario === nombreUsuario;
+  
+  const fecha = new Date(mensaje.timestamp);
+  const hora = fecha.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+  
+  div.classList.add('message');
+  div.classList.add(esPropio ? 'own' : 'other');
+  
+  div.innerHTML = `
+    <div class="message-sender">${mensaje.usuario}</div>
+    <div>${mensaje.texto}</div>
+    <div class="message-time">${hora}</div>
+  `;
+  
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Verificar si ya hay un rol guardado en localStorage
+function verificarRolGuardado() {
+  const rolGuardado = localStorage.getItem('rolUsuario');
+  const nombreGuardado = localStorage.getItem('nombreUsuario');
+  
+  if (rolGuardado && nombreGuardado) {
+    rolUsuario = rolGuardado;
+    nombreUsuario = nombreGuardado;
+    
+    // Actualizar interfaz según el rol
+    switch(rolUsuario) {
+      case 'registro':
+        indicadorRol.textContent = 'Registro Titulados';
+        indicadorRol.className = 'indicador-rol registro';
+        break;
+      case 'invitados':
+        indicadorRol.textContent = 'Registro Invitados';
+        indicadorRol.className = 'indicador-rol invitados';
+        break;
+      case 'jefe':
+        indicadorRol.textContent = 'Jefe de Escuela';
+        indicadorRol.className = 'indicador-rol jefe';
+        break;
+      case 'coordinador':
+        indicadorRol.textContent = 'Coordinador Auditorio';
+        indicadorRol.className = 'indicador-rol coordinador';
+        break;
+      case 'secretario':
+        indicadorRol.textContent = 'Secretario';
+        indicadorRol.className = 'indicador-rol secretario';
+        break;
+    }
+    
+    indicadorRol.style.display = 'block';
+    
+    // Habilitar el chat
+    chatInput.disabled = false;
+    chatSendBtn.disabled = false;
+    
+    // Aplicar restricciones según el rol
+    aplicarRestriccionesRol();
+    
+    // Cargar datos
+    cargarDatosDesdeFirebase();
+    cargarMensajesChat();
+    
+    // Ocultar el modal de selección de rol
+    modalRol.style.display = 'none';
+    
+    return true;
+  }
+  
+  return false;
+}
+
+// Función para editar OBS manualmente
+function editarOBSManual() {
+  // Solo el secretario puede editar OBS
+  if (rolUsuario !== 'secretario') {
+    alert('Solo el Secretario puede editar el protagonismo.');
+    return;
+  }
+  
+  modalEditarObs.style.display = 'flex';
+  inputRutEditarObs.focus();
+}
+
+// Función para confirmar edición de OBS
+function confirmarEdicionOBS() {
+  const rut = inputRutEditarObs.value.trim();
+  const tipoObs = selectTipoObs.value;
+  
+  if (!rut) {
+    alert('Por favor, ingrese un RUT');
+    return;
+  }
+  
+  const alumno = datos.find(d => d.AlumnoRUT.toString().toLowerCase() === rut.toLowerCase());
+  
+  if (!alumno) {
+    alert('No se encontró ningún estudiante con el RUT: ' + rut);
+    return;
+  }
+  
+  // Actualizar OBS
+  alumno.OBS = tipoObs;
+  
+  // Actualizar también en datos filtrados si existe
+  const alumnoFiltrado = datosFiltrados.find(d => d.AlumnoRUT.toString().toLowerCase() === rut.toLowerCase());
+  if (alumnoFiltrado) {
+    alumnoFiltrado.OBS = tipoObs;
+  }
+  
+  guardarEnFirebase();
+  mostrarTabla();
+  modalEditarObs.style.display = 'none';
+  inputRutEditarObs.value = '';
+  selectTipoObs.selectedIndex = 0;
+  
+  alert('Protagonismo actualizado correctamente para: ' + alumno.Nombre);
+}
+
+// Configurar eventos cuando el DOM esté completamente cargado
+document.addEventListener('DOMContentLoaded', function() {
+  // Verificar si hay un rol guardado
+  const tieneRolGuardado = verificarRolGuardado();
+  
+  // Si no hay rol guardado, mostrar el modal
+  if (!tieneRolGuardado) {
+    modalRol.style.display = 'flex';
+  }
+  
+  // Configurar posición del thead en móviles
+  if (window.innerWidth <= 768) {
+    document.querySelector('thead th').style.top = '60px';
+  }
+  
+  // Configurar eventos para el modal de restablecimiento
+  btnRestablecerLinea.addEventListener('click', function() {
+    modalRestablecer.style.display = 'flex';
+    inputRutRestablecer.focus();
+  });
+  
+  btnCancelarRestablecer.addEventListener('click', function() {
+    modalRestablecer.style.display = 'none';
+    inputRutRestablecer.value = '';
+  });
+  
+  modalRestablecer.addEventListener('click', function(e) {
+    if (e.target === modalRestablecer) {
+      modalRestablecer.style.display = 'none';
+      inputRutRestablecer.value = '';
+    }
+  });
+  
+  btnConfirmarRestablecer.addEventListener('click', function() {
+    const rut = inputRutRestablecer.value.trim();
+    
+    if (!rut) {
+      alert('Por favor, ingrese un RUT');
+      return;
+    }
+    
+    restablecerLineaPorRUT(rut);
+    modalRestablecer.style.display = 'none';
+    inputRutRestablecer.value = '';
+  });
+  
+  inputRutRestablecer.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+      btnConfirmarRestablecer.click();
+    }
+  });
+  
+  // Configurar eventos para el modal de protagonismo
+  btnDetalleProtagonismo.addEventListener('click', function() {
+    // Solo el secretario puede ver el detalle de protagonismo
+    if (rolUsuario !== 'secretario') {
+      alert('Solo el Secretario puede ver el detalle de protagonismo.');
+      return;
+    }
+    
+    mostrarDetalleProtagonismo();
+    modalProtagonismo.style.display = 'flex';
+  });
+  
+  btnCerrarProtagonismo.addEventListener('click', function() {
+    modalProtagonismo.style.display = 'none';
+  });
+  
+  modalProtagonismo.addEventListener('click', function(e) {
+    if (e.target === modalProtagonismo) {
+      modalProtagonismo.style.display = 'none';
+    }
+  });
+  
+  // Configurar eventos para el modal de edición OBS
+  obsHeader.addEventListener('click', function() {
+    editarOBSManual();
+  });
+  
+  btnCancelarEditarObs.addEventListener('click', function() {
+    modalEditarObs.style.display = 'none';
+    inputRutEditarObs.value = '';
+    selectTipoObs.selectedIndex = 0;
+  });
+  
+  btnConfirmarEditarObs.addEventListener('click', function() {
+    confirmarEdicionOBS();
+  });
+  
+  modalEditarObs.addEventListener('click', function(e) {
+    if (e.target === modalEditarObs) {
+      modalEditarObs.style.display = 'none';
+      inputRutEditarObs.value = '';
+      selectTipoObs.selectedIndex = 0;
+    }
+  });
+  
+  inputRutEditarObs.addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') {
+      btnConfirmarEditarObs.click();
+    }
+  });
+  
+  // Restaurar color del header al hacer clic en cualquier parte de la página
+  document.addEventListener('click', function() {
+    restaurarColorHeader();
+  });
+});
+
+// Cargar datos desde Firebase
+function cargarDatosDesdeFirebase() {
+  const ref = database.ref('asistencia');
+  
+  ref.on('value', (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      datos = data.lista || [];
+      datosFiltrados = [...datos];
+      mostrarTabla();
+      actualizarContadores();
+      
+      // Actualizar hora del evento si existe
+      if (data.horaEvento) {
+        horaEventoInput.value = data.horaEvento;
+      }
+      
+      // Actualizar nombre de archivo si existe
+      if (data.nombreArchivo) {
+        nombreArchivoElement.textContent = data.nombreArchivo;
+        archivoCargado = { nombre: data.nombreArchivo };
+      }
+    }
+  });
+}
+
+// Guardar datos en Firebase
+function guardarEnFirebase() {
+  const datosParaGuardar = {
+    lista: datos,
+    horaEvento: horaEventoInput.value,
+    nombreArchivo: archivoCargado ? archivoCargado.nombre : null
+  };
+  
+  database.ref('asistencia').set(datosParaGuardar)
+    .catch(error => {
+      console.error("Error al guardar en Firebase:", error);
+    });
+}
+
+// Función para procesar el archivo Excel
+function procesarArchivoExcel(data) {
+  const workbook = XLSX.read(data, {type: "array"});
+  const sheetName = workbook.SheetNames[0];
+  const excelData = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName]);
+  
+  datos = excelData.map((item, index) => {
+    const nombre = item["nombre completo"] || item.Nombre || item.NOMBRE || item.name || "";
+    
+    // Obtener protagonismo desde Excel (si existe)
+    const protagonismo = item.Protagonismo || item.OBS || item.Observaciones || "";
+    
+    return {
+      NUMERO: index + 1,
+      AlumnoRUT: item.AlumnoRUT || item.RUT || "",
+      Nombre: nombre,
+      Carrera: item.Carrera || "",
+      Ceremonia: item.Ceremonia || "",
+      HORA: "",
+      LLEGADA: "",
+      DESHABILITADO: false,
+      OBS: protagonismo
+    };
+  });
+  
+  guardarEnFirebase();
+  mostrarTabla();
+  actualizarContadores();
+}
+
+function actualizarContadores() {
+  const puntual = datos.filter(d => d.LLEGADA === "Puntual").length;
+  const atrasado = datos.filter(d => d.LLEGADA === "Atrasado").length;
+  const presentes = puntual + atrasado;
+  
+  // Verificar si aumentó el contador de atrasados
+  if (atrasado > contadorAtrasadosAnterior) {
+    // Cambiar el color del encabezado a rojo suave
+    headerPrincipal.classList.add('header-alerta');
+  }
+  
+  contadorAtrasadosAnterior = atrasado;
+  
+  contadorPresentes.textContent = presentes;
+  contadorPuntual.textContent = puntual;
+  contadorAtrasado.textContent = atrasado;
+}
+
+// Función para restaurar el color del encabezado
+function restaurarColorHeader() {
+  headerPrincipal.classList.remove('header-alerta');
+}
+
+// Guardar la hora cuando cambia
+horaEventoInput.addEventListener('change', function() {
+  guardarEnFirebase();
+});
+
+// Manejar carga de nuevo archivo Excel
+inputExcel.addEventListener("change", function(e) {
+  if (e.target.files.length > 0) {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    
+    reader.onload = function(e) {
+      archivoCargado = { nombre: file.name };
+      procesarArchivoExcel(e.target.result);
+    };
+    
+    reader.readAsArrayBuffer(file);
+  }
+});
+
+function mostrarTabla() {
+  tablaBody.innerHTML = "";
+  
+  if (datosFiltrados.length === 0) {
+    tablaBody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:20px;">No se encontraron resultados</td></tr>`;
+    return;
+  }
+
+  datosFiltrados.forEach((fila, index) => {
+    const tr = document.createElement("tr");
+    
+    if (fila.LLEGADA === "Puntual") tr.classList.add("puntual");
+    if (fila.LLEGADA === "Atrasado") tr.classList.add("atrasado");
+    if (fila.DESHABILITADO) tr.classList.add("deshabilitado");
+    
+    // Añadir clase para filas con protagonismo
+    if (fila.OBS && (fila.OBS === "Mérito" || fila.OBS === "Discurso" || fila.OBS === "Discurso y Mérito")) {
+      tr.classList.add("fila-protagonismo");
+    }
+    
+    // Determinar qué columnas mostrar según el rol
+    let html = `
+      <td>${fila.NUMERO}</td>
+      <td>${fila.AlumnoRUT}</td>
+      <td>${fila.Nombre}</td>
+      <td>${fila.Carrera}</td>
+    `;
+    
+// Mostrar/u ocultar columnas según el rol
+if (rolUsuario === 'secretario') {
+  // Para secretario, mostrar todas las columnas
+  html += `
+    <td>${fila.Ceremonia}</td>
+    <td>
+      <input type="checkbox" class="chk-asistencia" 
+             data-rut="${fila.AlumnoRUT}" 
+             ${fila.LLEGADA ? "checked" : ""}
+             ${fila.DESHABILITADO ? "disabled" : ""}
+             ${fila.DESHABILITADO ? 'style="background-color: #e0e0e0; border-color: #b0b0b0;"' : ''}>
+    </td>
+    <td>${fila.HORA || ""}</td>
+    <td>${fila.OBS || ""}</td>
+  `;
+} else if (rolUsuario === 'registro') {
+  // Para registro, mostrar todas las columnas excepto OBS
+  html += `
+    <td>${fila.Ceremonia}</td>
+    <td>
+      <input type="checkbox" class="chk-asistencia" 
+             data-rut="${fila.AlumnoRUT}" 
+             ${fila.LLEGADA ? "checked" : ""}
+             ${fila.DESHABILITADO ? "disabled" : ""}
+             ${fila.DESHABILITADO ? 'style="background-color: #e0e0e0; border-color: #b0b0b0;"' : ''}>
+    </td>
+    <td>${fila.HORA || ""}</td>
+    <td class="columna-oculta">${fila.OBS || ""}</td> <!-- Ocultar celda OBS -->
+  `;
+
+    } else if (rolUsuario === 'invitados' || rolUsuario === 'jefe' || rolUsuario === 'coordinador') {
+      // Para invitados, jefe y coordinador, ocultar columnas específicas
+      html += `
+        <td class="columna-oculta">${fila.Ceremonia}</td>
+        <td class="columna-oculta">
+          <input type="checkbox" class="chk-asistencia" 
+                 data-rut="${fila.AlumnoRUT}" 
+                 ${fila.LLEGADA ? "checked" : ""}
+                 ${fila.DESHABILITADO ? "disabled" : ""}
+                 ${fila.DESHABILITado ? 'style="background-color: #e0e0e0; border-color: #b0b0b0;"' : ''}>
+        </td>
+        <td class="columna-oculta">${fila.HORA || ""}</td>
+        <td class="columna-oculta">${fila.OBS || ""}</td>
+      `;
+    }
+    
+    tr.innerHTML = html;
+    tablaBody.appendChild(tr);
+  });
+}
+
+// Función para mostrar el detalle de protagonismo
+function mostrarDetalleProtagonismo() {
+  // Filtrar estudiantes con algún tipo de protagonismo
+  const estudiantesProtagonismo = datos.filter(d => 
+    d.OBS === "Discurso" || d.OBS === "Mérito" || d.OBS === "Discurso y Mérito"
+  );
+  
+  // Ordenar por prioridad
+  estudiantesProtagonismo.sort((a, b) => {
+    // Primero por tipo de protagonismo
+    const prioridad = {
+      "Mérito": 1,
+      "Discurso": 2,
+      "Discurso y Mérito": 3
+    };
+    
+    if (prioridad[a.OBS] !== prioridad[b.OBS]) {
+      return prioridad[a.OBS] - prioridad[b.OBS];
+    }
+    
+    // Luego por número
+    return a.NUMERO - b.NUMERO;
+  });
+  
+  // Generar la tabla
+  tablaProtagonismoBody.innerHTML = "";
+  
+  if (estudiantesProtagonismo.length === 0) {
+    tablaProtagonismoBody.innerHTML = `
+      <tr>
+        <td colspan="4" style="text-align:center;padding:20px;">
+          No hay estudiantes con roles de protagonismo
+        </td>
+      </tr>
+    `;
+    return;
+  }
+  
+  estudiantesProtagonismo.forEach(estudiante => {
+    const tr = document.createElement("tr");
+    
+    // Determinar el estado de asistencia
+    let estadoAsistencia = "Ausente";
+    let claseAsistencia = "ausente";
+    
+    if (estudiante.LLEGADA === "Puntual") {
+      estadoAsistencia = "Puntual";
+      claseAsistencia = "puntual-tabla";
+    } else if (estudiante.LLEGADA === "Atrasado") {
+      estadoAsistencia = "Atrasado";
+      claseAsistencia = "atrasado-tabla";
+    }
+    
+    tr.innerHTML = `
+      <td>${estudiante.NUMERO}</td>
+      <td>${estudiante.Nombre}</td>
+      <td>${estudiante.OBS}</td>
+      <td class="${claseAsistencia}">${estudiante.LLEGADA || estadoAsistencia}</td>
+    `;
+    
+    tablaProtagonismoBody.appendChild(tr);
+  });
+}
+
+document.addEventListener("change", function(e) {
+  if (e.target.classList.contains("chk-asistencia")) {
+    const rut = e.target.dataset.rut;
+    const estaMarcado = e.target.checked;
+    
+    if (timers[rut]) {
+      clearTimeout(timers[rut]);
+      delete timers[rut];
+    }
+    
+    if (estaMarcado) {
+      registrarAsistencia(rut);
+      
+      timers[rut] = setTimeout(() => {
+        bloquearFila(rut);
+      }, 5000);
+    } else {
+      eliminarAsistencia(rut);
+    }
+    
+    // Limpiar el buscador después de marcar/desmarcar
+    buscadorInput.value = '';
+    datosFiltrados = [...datos];
+    mostrarTabla();
+    
+    // Encontrar y hacer scroll a la fila marcada
+    const filaMarcada = document.querySelector(`.chk-asistencia[data-rut="${rut}"]`).closest('tr');
+    if (filaMarcada) {
+      filaMarcada.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+});
+
+function registrarAsistencia(rut) {
+  const alumno = datos.find(d => d.AlumnoRUT == rut);
+  if (!alumno) return;
+
+  const ahora = new Date();
+  const horaEvento = document.getElementById("hora-evento").value.split(":");
+  const inicioEvento = new Date();
+  inicioEvento.setHours(parseInt(horaEvento[0]), parseInt(horaEvento[1]), 0, 0);
+
+  alumno.HORA = ahora.toTimeString().substring(0, 8);
+  alumno.LLEGADA = ahora <= inicioEvento ? "Puntual" : "Atrasado";
+
+  const alumnoFiltrado = datosFiltrados.find(d => d.AlumnoRUT == rut);
+  if (alumnoFiltrado) {
+    alumnoFiltrado.HORA = alumno.HORA;
+    alumnoFiltrado.LLEGADA = alumno.LLEGADA;
+  }
+
+  guardarEnFirebase();
+  mostrarTabla();
+  actualizarContadores();
+}
+
+function eliminarAsistencia(rut) {
+  const alumno = datos.find(d => d.AlumnoRUT == rut);
+  if (!alumno) return;
+
+  alumno.HORA = "";
+  alumno.LLEGADA = "";
+
+  const alumnoFiltrado = datosFiltrados.find(d => d.AlumnoRUT == rut);
+  if (alumnoFiltrado) {
+    alumnoFiltrado.HORA = "";
+    alumnoFiltrado.LLEGADA = "";
+  }
+
+  guardarEnFirebase();
+  mostrarTabla();
+  actualizarContadores();
+}
+
+function bloquearFila(rut) {
+  const alumno = datos.find(d => d.AlumnoRUT == rut);
+  if (!alumno) return;
+
+  alumno.DESHABILITADO = true;
+
+  const alumnoFiltrado = datosFiltrados.find(d => d.AlumnoRUT == rut);
+  if (alumnoFiltrado) {
+    alumnoFiltrado.DESHABILITADO = true;
+  }
+
+  guardarEnFirebase();
+  mostrarTabla();
+}
+
+// Función para restablecer una línea específica por RUT
+function restablecerLineaPorRUT(rut) {
+  const alumno = datos.find(d => d.AlumnoRUT.toString().toLowerCase() === rut.toLowerCase());
+  
+  if (!alumno) {
+    alert('No se encontró ningún estudiante con el RUT: ' + rut);
+    return;
+  }
+  
+  // Limpiar timer si existe
+  if (timers[alumno.AlumnoRUT]) {
+    clearTimeout(timers[alumno.AlumnoRUT]);
+    delete timers[alumno.AlumnoRUT];
+  }
+  
+  // Restablecer valores
+  alumno.HORA = "";
+  alumno.LLEGADA = "";
+  alumno.DESHABILITADO = false;
+  alumno.OBS = "";
+  
+  // Actualizar también en datos filtrados si existe
+  const alumnoFiltrado = datosFiltrados.find(d => d.AlumnoRUT.toString().toLowerCase() === rut.toLowerCase());
+  if (alumnoFiltrado) {
+    alumnoFiltrado.HORA = "";
+    alumnoFiltrado.LLEGADA = "";
+    alumnoFiltrado.DESHABILITADO = false;
+    alumnoFiltrado.OBS = "";
+  }
+  
+  guardarEnFirebase();
+  mostrarTabla();
+  actualizarContadores();
+  
+  alert('Línea restablecida correctamente para: ' + alumno.Nombre);
+  
+  // Limpiar el buscador y mostrar todos los datos
+  buscadorInput.value = '';
+  datosFiltrados = [...datos];
+  mostrarTabla();
+}
+
+// Función para resetear toda la asistencia
+function resetearAsistencia() {
+  if (!confirm("¿Está seguro que desea restablecer toda la asistencia? Esta acción eliminará todas las marcaciones realizadas.")) {
+    return;
+  }
+  
+  // Pedir contraseña
+  const contraseña = prompt("Ingrese la contraseña para confirmar:");
+  if (contraseña !== "1510") {
+    alert("Contraseña incorrecta. La operación ha sido cancelada.");
+    return;
+  }
+  
+  // Limpiar todos los timers
+  for (const timer in timers) {
+    clearTimeout(timers[timer]);
+    delete timers[timer];
+  }
+  
+  // Resetear todos los datos
+  datos.forEach(alumno => {
+    alumno.HORA = "";
+    alumno.LLEGADA = "";
+    alumno.DESHABILITADO = false;
+    alumno.OBS = "";
+  });
+  
+  datosFiltrados = [...datos];
+  
+  guardarEnFirebase();
+  mostrarTabla();
+  actualizarContadores();
+  
+  // Limpiar el buscador
+  buscadorInput.value = "";
+}
+
+document.getElementById("buscador").addEventListener("input", function() {
+  const texto = this.value.toLowerCase();
+  datosFiltrados = datos.filter(d => 
+    (d.AlumnoRUT && d.AlumnoRUT.toString().toLowerCase().includes(texto)) ||
+    (d.Nombre && d.Nombre.toLowerCase().includes(texto))
+  );
+  mostrarTabla();
+});
+
+function exportarExcel() {
+  if (!archivoCargado) {
+    alert("Primero debe cargar un archivo Excel");
+    return;
+  }
+
+  const datosExportar = datos.map(({NUMERO, ...rest}) => rest);
+  const ws = XLSX.utils.json_to_sheet(datosExportar);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Asistencia");
+  XLSX.writeFile(wb, "asistencia_actualizada.xlsx");
+}
+
+window.addEventListener('resize', function() {
+  if (window.innerWidth <= 768) {
+    document.querySelector('thead th').style.top = '60px';
+  } else {
+    document.querySelector('thead th').style.top = '0';
+  }
+});
+// Variables para el indicador de estado de roles
+const indicadorRoles = document.getElementById('indicador-roles');
+const estadoRegistro = document.getElementById('estado-registro');
+const estadoInvitados = document.getElementById('estado-invitados');
+const estadoCoordinador = document.getElementById('estado-coordinador');
+const estadoJefe = document.getElementById('estado-jefe');
+let usuarioId = null;
+
+// Función para generar un ID único para este usuario
+function generarIdUnico() {
+  return 'user_' + Math.random().toString(36).substr(2, 9) + '_' + new Date().getTime();
+}
+
+// Función para registrar usuario en Firebase
+function registrarUsuarioEnFirebase() {
+  const userData = {
+    rol: rolUsuario,
+    nombre: nombreUsuario,
+    timestamp: firebase.database.ServerValue.TIMESTAMP,
+    ultimaActividad: firebase.database.ServerValue.TIMESTAMP
+  };
+  
+  // Guardar datos del usuario
+  database.ref('usuarios/' + usuarioId).set(userData);
+  
+  // Actualizar periodicamente la última actividad
+  setInterval(() => {
+    database.ref('usuarios/' + usuarioId + '/ultimaActividad').set(firebase.database.ServerValue.TIMESTAMP);
+  }, 30000); // Actualizar cada 30 segundos
+}
+
+// Función para monitorear estados de roles (solo para secretario)
+function monitorearEstadosRoles() {
+  if (rolUsuario !== 'secretario') return;
+  
+  const ref = database.ref('usuarios');
+  
+  ref.on('value', (snapshot) => {
+    const usuarios = snapshot.val();
+    const ahora = new Date().getTime();
+    
+    // Reiniciar estados
+    const estados = {
+      registro: 'desconectado',
+      invitados: 'desconectado',
+      coordinador: 'desconectado', 
+      jefe: 'desconectado'
+    };
+    
+    // Procesar cada usuario
+    if (usuarios) {
+      Object.keys(usuarios).forEach(userId => {
+        const user = usuarios[userId];
+        // Saltarse el usuario actual (secretario)
+        if (userId === usuarioId) return;
+        
+        const ultimaActividad = user.ultimaActividad || 0;
+        const diferenciaTiempo = ahora - ultimaActividad;
+        
+        // Determinar estado según el tiempo de inactividad
+        let estado = 'desconectado';
+        if (diferenciaTiempo < 35000) { // 35 segundos (con margen)
+          estado = 'conectado';
+        } else if (diferenciaTiempo < 120000) { // 2 minutos
+          estado = 'ausente';
+        }
+        
+        // Actualizar estado según el rol
+        if (user.rol && estados.hasOwnProperty(user.rol)) {
+          // Mantener el estado más "activo" si hay múltiples usuarios del mismo rol
+          if (estados[user.rol] === 'desconectado' || 
+              (estados[user.rol] === 'ausente' && estado === 'conectado')) {
+            estados[user.rol] = estado;
+          }
+        }
+      });
+    }
+    
+    // Actualizar la interfaz
+    actualizarIndicadoresEstado(estados);
+  });
+}
+
+// Función para actualizar los indicadores de estado
+function actualizarIndicadoresEstado(estados) {
+  // Actualizar estado de Registro Titulados
+  const circuloRegistro = estadoRegistro.querySelector('.circulo-estado');
+  circuloRegistro.className = 'circulo-estado ' + 
+    (estados.registro === 'conectado' ? 'circulo-verde' : 
+     estados.registro === 'ausente' ? 'circulo-amarillo' : 'circulo-rojo');
+  
+  // Actualizar estado de Registro Invitados
+  const circuloInvitados = estadoInvitados.querySelector('.circulo-estado');
+  circuloInvitados.className = 'circulo-estado ' + 
+    (estados.invitados === 'conectado' ? 'circulo-verde' : 
+     estados.invitados === 'ausente' ? 'circulo-amarillo' : 'circulo-rojo');
+  
+  // Actualizar estado de Coordinador Auditorio
+  const circuloCoordinador = estadoCoordinador.querySelector('.circulo-estado');
+  circuloCoordinador.className = 'circulo-estado ' + 
+    (estados.coordinador === 'conectado' ? 'circulo-verde' : 
+     estados.coordinador === 'ausente' ? 'circulo-amarillo' : 'circulo-rojo');
+  
+  // Actualizar estado de Jefe de Escuela
+  const circuloJefe = estadoJefe.querySelector('.circulo-estado');
+  circuloJefe.className = 'circulo-estado ' + 
+    (estados.jefe === 'conectado' ? 'circulo-verde' : 
+     estados.jefe === 'ausente' ? 'circulo-amarillo' : 'circulo-rojo');
+}
+
+// Limpiar datos de usuario al cerrar la página
+window.addEventListener('beforeunload', function() {
+  if (usuarioId) {
+    database.ref('usuarios/' + usuarioId).remove();
+  }
+});
+
+// En la función seleccionarRol, después de asignar nombreUsuario, agrega:
+usuarioId = generarIdUnico();
+registrarUsuarioEnFirebase();
+
+// Y en el caso 'secretario', agrega:
+if (rolUsuario === 'secretario') {
+  indicadorRoles.classList.add('visible');
+  monitorearEstadosRoles();
+}
+
+</script>
+</body>
+</html>
+   
